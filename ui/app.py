@@ -1,4 +1,10 @@
 """OpenSource Scout — Streamlit UI."""
+import sys
+from pathlib import Path
+
+# Add project root to sys.path so Streamlit Cloud can find the 'scout' package
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
 import streamlit as st
 
 from scout.services.issue_service import attach_issues
@@ -18,7 +24,6 @@ def cached_search(topic: str, language: str | None):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def cached_summary(repo_full_name: str, repo_dict: dict):
-    # repo_dict is a plain dict for caching (dataclasses can be pickled too, but keep it simple)
     from scout.models.repository import Issue, Repository
     repo = Repository(**{k: v for k, v in repo_dict.items() if k != "issues"})
     repo.issues = [Issue(**i) for i in repo_dict.get("issues", [])]
@@ -53,7 +58,6 @@ if submitted and topic:
                 else:
                     st.info("No open 'good first issue' issues right now.")
 
-                # Convert to dict for caching
                 repo_dict = {
                     "full_name": repo.full_name,
                     "url": repo.url,
