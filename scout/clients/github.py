@@ -50,7 +50,7 @@ def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
     data = get_client().get(
         f"{GITHUB_API}/repos/{repo_full_name}/issues",
         params={
-            "labels": "good first issue",
+            "labels": "Good First Issue",
             "state": "open",
             "per_page": limit,
             "sort": "created",

@@ -19,7 +19,7 @@ Here are REAL open issues labeled "good first issue":
 Task:
 1. In 2 sentences, explain what this repo does.
 2. Pick the best 1-2 issues from the list above for a beginner and explain why in one sentence each.
-   Only reference issues from the list. Do NOT invent issues.
+Only reference issues from the list. Do NOT invent issues.
 If the issue list is empty, say so honestly and suggest browsing the repo's issues page.
 """
 
@@ -37,8 +37,14 @@ def summarize_repo(repo: Repository) -> ScoutResult:
 
     try:
         from google import genai
+        from google.genai import types
 
-        client = genai.Client(api_key=GEMINI_API_KEY)
+        # Force the client to use the API key directly and the standard endpoint
+        client = genai.Client(
+            api_key=GEMINI_API_KEY,
+            vertexai=False, # Explicitly disable Vertex AI routing
+        )
+        
         resp = client.models.generate_content(
             model=GEMINI_MODEL,
             contents=PROMPT.format(
