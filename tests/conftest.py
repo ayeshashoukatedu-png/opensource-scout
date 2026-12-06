@@ -1,6 +1,8 @@
 import pytest
+
 from scout.clients import base
 from scout.models.repository import Repository
+
 
 @pytest.fixture(autouse=True)
 def clear_client_cache():

@@ -1,7 +1,7 @@
 """Shared HTTP client for all external APIs."""
 import logging
 import time
-from typing import Any, Optional
+from typing import Any
 
 import requests
 
@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 class HttpClient:
     """Wraps requests.Session with auth, retries, and safe failures."""
 
-    def __init__(self, token: Optional[str] = None, max_retries: int = 3):
+    def __init__(self, token: str | None = None, max_retries: int = 3):
         self.session = requests.Session()
         self.session.headers.update({
             "Accept": "application/vnd.github+json",
@@ -23,7 +23,7 @@ class HttpClient:
             self.session.headers["Authorization"] = f"Bearer {token}"
         self.max_retries = max_retries
 
-    def get(self, url: str, params: Optional[dict] = None) -> Optional[Any]:
+    def get(self, url: str, params: dict | None = None) -> Any | None:
         for attempt in range(1, self.max_retries + 1):
             try:
                 r = self.session.get(url, params=params, timeout=REQUEST_TIMEOUT)
@@ -47,7 +47,7 @@ class HttpClient:
         return None
 
 
-_client: Optional[HttpClient] = None
+_client: HttpClient | None = None
 
 
 def get_client() -> HttpClient:

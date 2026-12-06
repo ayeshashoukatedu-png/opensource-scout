@@ -1,6 +1,8 @@
 from unittest.mock import patch
+
+from scout.models.repository import Issue
 from scout.services.issue_service import attach_issues
-from scout.models.repository import Repository, Issue
+
 
 @patch("scout.services.issue_service.get_good_first_issues")
 def test_attach_issues(mock_get_issues, sample_repo):

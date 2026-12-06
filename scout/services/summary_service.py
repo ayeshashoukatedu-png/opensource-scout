@@ -37,6 +37,7 @@ def summarize_repo(repo: Repository) -> ScoutResult:
 
     try:
         from google import genai
+
         client = genai.Client(api_key=GEMINI_API_KEY)
         resp = client.models.generate_content(
             model=GEMINI_MODEL,
@@ -48,7 +49,8 @@ def summarize_repo(repo: Repository) -> ScoutResult:
                 issues_block=_format_issues(repo),
             ),
         )
-        return ScoutResult(repo=repo, summary=resp.text.strip())
-    except Exception as e:
+        summary_text = resp.text or "No summary generated."
+        return ScoutResult(repo=repo, summary=summary_text.strip())
+    except Exception as e:  # noqa: BLE001
         log.warning("Gemini summary failed: %s", e)
         return ScoutResult(repo=repo, summary="AI summary failed. Showing repository info only.")

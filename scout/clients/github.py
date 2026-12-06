@@ -1,6 +1,5 @@
 """GitHub API: repository search + verified 'good first issue' fetch."""
 import logging
-from typing import Optional
 
 from scout.clients.base import get_client
 from scout.config import GITHUB_API
@@ -11,7 +10,7 @@ log = logging.getLogger(__name__)
 
 def search_repositories(
     topic: str,
-    language: Optional[str] = None,
+    language: str | None = None,
     limit: int = 5,
 ) -> list[Repository]:
     """Search active, non-archived repos. Returns [] on any failure."""

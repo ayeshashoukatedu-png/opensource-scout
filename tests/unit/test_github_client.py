@@ -1,6 +1,8 @@
 import responses
-from scout.clients.github import search_repositories, get_good_first_issues
+
+from scout.clients.github import get_good_first_issues, search_repositories
 from scout.config import GITHUB_API
+
 
 @responses.activate
 def test_search_repositories_success():

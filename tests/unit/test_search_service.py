@@ -1,6 +1,8 @@
 from unittest.mock import patch
-from scout.services.search_service import find_repositories
+
 from scout.models.repository import Repository
+from scout.services.search_service import find_repositories
+
 
 @patch("scout.services.search_service.search_repositories")
 def test_find_repositories(mock_search):
