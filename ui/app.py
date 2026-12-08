@@ -16,7 +16,7 @@ st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
 
-@st.cache_data(ttl=600, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False, hash_funcs={str: lambda x: x + "v2"})
 def cached_search(topic: str, language: str | None):
     repos = find_repositories(topic, language=language, limit=5)
     return [attach_issues(r) for r in repos]
