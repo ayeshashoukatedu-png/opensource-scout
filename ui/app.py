@@ -15,7 +15,7 @@ st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide
 st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
-# 1. Initialize session state for saved repos
+# 1. Initialize the session state for saved repos
 if "saved_repos" not in st.session_state:
     st.session_state.saved_repos = []
 
@@ -53,7 +53,6 @@ if submitted:
 
             # --- SAVE BUTTON ---
             if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
-                # Check if already saved
                 if any(r["full_name"] == repo.full_name for r in st.session_state.saved_repos):
                     st.info("Already saved!")
                 else:
@@ -64,8 +63,8 @@ if submitted:
                         "language": repo.language,
                         "stars": repo.stars,
                     })
-                    st.success("Saved successfully! Check the bottom of the page.")
-                    st.rerun() # Force reload so the bottom section updates
+                    st.success("Saved successfully! Scroll down to see your list.")
+                    # No st.rerun() needed, the bottom section will render on this same run
 
             repo = attach_issues(repo)
 
