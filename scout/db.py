@@ -1,62 +1,74 @@
-"""Supabase database with auto-setup and graceful errors."""
-import os
-from supabase import create_client, Client
+"""Supabase database persistence for saved repositories."""
+import logging
+from typing import Any
 
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+from supabase import Client, create_client
 
-try:
-    import streamlit as st
-    if not SUPABASE_URL:
-        SUPABASE_URL = st.secrets.get("SUPABASE_URL")
-    if not SUPABASE_KEY:
-        SUPABASE_KEY = st.secrets.get("SUPABASE_KEY")
-except Exception:
-    pass
+from scout.config import get_secret
+
+log = logging.getLogger(__name__)
+
 
 def _get_client() -> Client:
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        raise ValueError("SUPABASE_URL and SUPABASE_KEY must be set in Secrets.")
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
+    url = get_secret("SUPABASE_URL")
+    key = get_secret("SUPABASE_KEY")
+    if not url or not key:
+        raise ValueError("SUPABASE_URL and SUPABASE_KEY must be set in Secrets or .env.")
+    return create_client(url, key)
 
-def _ensure_table():
-    """Attempt to create the table if it doesn't exist. Fails silently."""
-    try:
-        client = _get_client()
-        # This is a simple check. If the table doesn't exist, Supabase will error.
-        client.table("saved_repos").select("full_name").limit(1).execute()
-    except Exception:
-        # Table likely missing, try to create it via RPC or ignore (we can't run raw SQL via PostgREST)
-        # We rely on the user having run the SQL script. If not, save_repo will raise.
-        pass
 
-def save_repo(repo) -> bool:
+def save_repo(repo: Any) -> bool:
+    """Save a repository if not already stored. Returns True if inserted, False if duplicate."""
     client = _get_client()
     try:
-        # Check if exists
-        existing = client.table("saved_repos").select("full_name").eq("full_name", repo.full_name).execute()
+        existing = (
+            client.table("saved_repos")
+            .select("full_name")
+            .eq("full_name", repo.full_name)
+            .execute()
+        )
         if existing.data:
             return False
-        
-        client.table("saved_repos").insert({
-            "full_name": repo.full_name,
-            "url": repo.url,
-            "description": repo.description or "",
-            "language": repo.language,
-            "stars": repo.stars,
-        }).execute()
-        return True
-    except Exception as e:
-        raise RuntimeError(f"Save failed: {str(e)}")
 
-def get_saved_repos() -> list[dict]:
+        client.table("saved_repos").insert(
+            {
+                "full_name": repo.full_name,
+                "url": repo.url,
+                "description": repo.description or "",
+                "language": repo.language,
+                "stars": repo.stars,
+            }
+        ).execute()
+        return True
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc).lower()
+        if "duplicate" in msg or "unique" in msg or "23505" in msg:
+            return False
+        log.exception("Supabase save_repo failed for %s", getattr(repo, "full_name", "unknown"))
+        raise RuntimeError("Could not save repository to database.") from exc
+
+
+def get_saved_repos() -> list[dict[str, Any]]:
+    """Fetch all saved repositories ordered by stars descending."""
     try:
         client = _get_client()
-        response = client.table("saved_repos").select("*").order("stars", desc=True).execute()
+        response = (
+            client.table("saved_repos")
+            .select("*")
+            .order("stars", desc=True)
+            .execute()
+        )
         return response.data or []
-    except Exception as e:
-        raise RuntimeError(f"Database connection failed: {str(e)}")
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Supabase get_saved_repos failed")
+        raise RuntimeError("Unable to load saved repositories.") from exc
 
-def delete_repo(full_name: str):
-    client = _get_client()
-    client.table("saved_repos").delete().eq("full_name", full_name).execute()
+
+def delete_repo(full_name: str) -> None:
+    """Remove a saved repository by full_name."""
+    try:
+        client = _get_client()
+        client.table("saved_repos").delete().eq("full_name", full_name).execute()
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Supabase delete_repo failed for %s", full_name)
+        raise RuntimeError("Unable to remove saved repository.") from exc

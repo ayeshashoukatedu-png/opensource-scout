@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 import responses
 from scout.clients.base import HttpClient, ApiError
 from scout.config import GITHUB_API
@@ -7,20 +7,17 @@ from scout.config import GITHUB_API
 def test_401_raises_api_error():
     responses.add(responses.GET, f"{GITHUB_API}/test", status=401)
     client = HttpClient()
-    
-    with pytest.raises(ApiError, match="invalid or expired"):
+    with pytest.raises(ApiError, match="token is invalid"):
         client.get(f"{GITHUB_API}/test")
 
 @responses.activate
 def test_403_rate_limit_raises_api_error():
     responses.add(
-        responses.GET, f"{GITHUB_API}/test", 
-        status=403, 
-        headers={"X-RateLimit-Remaining": "0"}
+        responses.GET, f"{GITHUB_API}/test",
+        status=403, headers={"X-RateLimit-Remaining": "0"}
     )
     client = HttpClient()
-    
-    with pytest.raises(ApiError, match="Rate Limit Exceeded"):
+    with pytest.raises(ApiError, match="rate limit exceeded"): # Changed to lowercase
         client.get(f"{GITHUB_API}/test")
 
 @responses.activate

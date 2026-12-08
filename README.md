@@ -1,25 +1,23 @@
 # 🔎 OpenSource Scout
 
-**Discover open-source projects. Understand them. Make your first contribution.**
+**Discover active open-source projects, verify real beginner issues, and get grounded AI summaries.**
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://opensource-scout-ai.streamlit.app/)
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
-![Tests](https://img.shields.io/badge/tests-8%20passed-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-green)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
-OpenSource Scout is an AI-powered tool that helps beginner developers find open-source projects and make their first contribution. It searches GitHub for active repositories, verifies real `good first issue` tickets, and uses AI to explain what each project does and which issues are best for beginners.
+OpenSource Scout helps beginner developers find active open-source repositories and real, unassigned beginner issues without hallucinated links or silent API failures.
 
-## ✨ Live Demo
+## ✨ Features
 
-Try it now: **[opensource-scout-ai.streamlit.app](https://opensource-scout-ai.streamlit.app/)**
+- **🔍 Active GitHub Search**: Searches non-archived, recently pushed repositories by topic and optional programming language.
+- **✅ Verified Beginner Issues**: Queries open, unassigned issues across beginner labels (`good first issue`, `help wanted`, `first-timers-only`) and filters out pull requests.
+- **🤖 Grounded AI Summaries**: Uses Groq chat completions to summarize repositories and rank beginner issues strictly from fetched data.
+- **💾 Persistent Saved Repositories**: Stores bookmarked repositories in Supabase (`saved_repos`) with duplicate protection and sidebar management.
+- **🛡️ Explicit Error & Rate-Limit Handling**: Surfaces authentication (`401`), rate-limit (`403`/`429`), and query (`422`) errors clearly instead of disguising them as empty results.
 
-## 🚀 Features
+## 🚀 Local Setup
 
-- **🔍 Smart GitHub Search**: Finds active, non-archived repositories by topic and language.
-- **✅ Verified Beginner Issues**: Fetches real, open `good first issue` tickets — no AI hallucination.
-- **🤖 AI-Powered Summaries**: Uses Groq's `openai/gpt-oss-120b` to explain each repo and rank issues by difficulty.
-- **💾 Saved Repositories**: Bookmark interesting projects with persistent SQLite storage.
-- **🛡️ Error Handling**: Gracefully handles rate limits, expired tokens, and API failures.
-- **🧪 Tested**: 8 automated tests with CI on every push.
-
-## 🏗️ Architecture
+1. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate  # On Windows: .venv\Scripts\activate

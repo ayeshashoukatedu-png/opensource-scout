@@ -8,6 +8,7 @@ class Issue:
     url: str
     comments: int
     created_at: str
+    label: str = "good first issue"
 
 
 @dataclass
@@ -23,7 +24,7 @@ class Repository:
 
     @property
     def owner(self) -> str:
-        return self.full_name.split("/")[0]
+        return self.full_name.split("/")[0] if "/" in self.full_name else self.full_name
 
     @property
     def has_beginner_issues(self) -> bool:
