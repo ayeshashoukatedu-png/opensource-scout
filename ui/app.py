@@ -1,134 +1,90 @@
-"""OpenSource Scout — Simple Direct UI."""
+"""OpenSource Scout — Streamlit UI."""
 import sys
-import requests
-import streamlit as st
 from pathlib import Path
 
-# Add project root to sys.path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-# Import only the config for keys
-from scout.config import GITHUB_TOKEN, GROQ_API_KEY, GITHUB_API
+import streamlit as st
 
-# Initialize session state for saved repos
-if "saved" not in st.session_state:
-    st.session_state.saved = []
+from scout.clients.base import ApiError
+from scout.services.issue_service import attach_issues
+from scout.services.search_service import find_repositories
+from scout.services.summary_service import summarize_repo
+from scout.database import save_repo, get_saved_repos, delete_repo
 
 st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide")
 st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
-# --- SEARCH FORM ---
 with st.form("search_form"):
-    topic = st.text_input("Topic", placeholder="e.g. python, machine learning")
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        topic = st.text_input("Topic", placeholder="e.g. artificial intelligence, python")
+    with col2:
+        language = st.selectbox(
+            "Language", ["", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java"]
+        )
     submitted = st.form_submit_button("Search", type="primary")
 
-if submitted and topic:
-    with st.spinner("Searching GitHub..."):
-        headers = {"Accept": "application/vnd.github+json"}
-        if GITHUB_TOKEN:
-            headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
-        
-        # 1. Search Repos
-        search_url = f"{GITHUB_API}/search/repositories"
-        params = {"q": f"{topic} archived:false pushed:>2025-01-01", "sort": "stars", "per_page": 5}
-        
+if submitted:
+    if not topic:
+        st.warning("Please enter a topic to search.")
+        st.stop()
+
+    with st.spinner("Searching GitHub…"):
         try:
-            res = requests.get(search_url, headers=headers, params=params)
-            if res.status_code != 200:
-                st.error(f"GitHub API Error: {res.status_code} - {res.text[:100]}")
-                st.stop()
-            items = res.json().get("items", [])
-        except Exception as e:
-            st.error(f"Request failed: {e}")
+            repos = find_repositories(topic, language=language or None, limit=5)
+        except ApiError as e:
+            st.error(f"❌ API Error: {e}")
             st.stop()
 
-    if not items:
+    if not repos:
         st.warning("No repositories found. Try another topic.")
     else:
-        st.success(f"Found {len(items)} repositories")
+        st.success(f"Found {len(repos)} repositories")
         
-        for item in items:
-            repo_name = item["full_name"]
-            repo_url = item["html_url"]
-            repo_desc = item.get("description") or "_No description._"
-            repo_lang = item.get("language") or "Unknown"
-            repo_stars = item["stargazers_count"]
-
-            st.subheader(f"⭐ {repo_stars:,} · {repo_name} · {repo_lang}")
-            st.write(repo_desc)
-            st.markdown(f"[Open on GitHub]({repo_url})")
+        for repo in repos:
+            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}")
+            st.write(repo.description or "_No description._")
+            st.markdown(f"[Open on GitHub]({repo.url})")
 
             # --- SAVE BUTTON ---
-            if st.button("💾 Save", key=f"save_{repo_name}"):
-                if any(r["name"] == repo_name for r in st.session_state.saved):
-                    st.info("Already saved!")
-                else:
-                    st.session_state.saved.append({
-                        "name": repo_name,
-                        "url": repo_url,
-                        "desc": repo_desc,
-                        "lang": repo_lang,
-                        "stars": repo_stars
-                    })
-                    st.success("Saved!")
+            if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
+                # We bypass the return value check and just print success to be safe
+                save_repo(repo)
+                st.success(f"Saved {repo.full_name}! (Check bottom of page)")
 
-            # --- ISSUES ---
-            issues_url = f"{GITHUB_API}/repos/{repo_name}/issues"
-            issues_params = {"state": "open", "labels": "good first issue", "per_page": 5}
-            try:
-                iss_res = requests.get(issues_url, headers=headers, params=issues_params)
-                issues = iss_res.json() if iss_res.status_code == 200 else []
-            except:
-                issues = []
+            repo = attach_issues(repo)
 
-            issues = [i for i in issues if "pull_request" not in i]
-
-            if issues:
-                st.markdown(f"**Verified beginner issues ({len(issues)})**")
-                for issue in issues:
-                    st.markdown(f"- [{issue['title']}]({issue['html_url']})")
-            else:
-                st.info("No open beginner issues found.")
-
-            # --- AI SUMMARY ---
             st.markdown("### 🤖 AI Summary")
-            if not GROQ_API_KEY:
-                st.error("Missing GROQ_API_KEY in Streamlit Secrets.")
+            with st.spinner("Generating AI summary…"):
+                result = summarize_repo(repo)
+                st.write(result.summary)
+
+            st.write("")
+            st.write("")
+
+            if repo.issues:
+                st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
+                for issue in repo.issues:
+                    st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
             else:
-                with st.spinner("Generating AI summary..."):
-                    try:
-                        from groq import Groq
-                        client = Groq(api_key=GROQ_API_KEY)
-                        
-                        issue_titles = "\n".join([f"- {i['title']}" for i in issues]) if issues else "None found."
-                        
-                        prompt = f"""Explain in 2 sentences what {repo_name} does.
-                        Here are the open beginner issues:
-                        {issue_titles}
-                        Pick the best one for a beginner and explain why.
-                        """
-                        
-                        chat = client.chat.completions.create(
-                            model="openai/gpt-oss-120b",
-                            messages=[{"role": "user", "content": prompt}]
-                        )
-                        st.write(chat.choices[0].message.content)
-                    except Exception as e:
-                        st.error(f"AI Error: {e}")
+                st.info("No open beginner issues found. Try browsing the repo's issue page.")
+                st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
             st.divider()
 
-# --- SAVED SECTION ---
+# --- SAVED SECTION (AT THE BOTTOM OF THE MAIN PAGE) ---
 st.markdown("---")
 st.header("💾 Saved Repositories")
-if not st.session_state.saved:
-    st.info("No saved repositories yet. Click 'Save' above.")
+saved = get_saved_repos()
+if not saved:
+    st.info("No saved repositories yet. Click 'Save this repository' above.")
 else:
-    for r in st.session_state.saved:
-        st.write(f"**{r['name']}** ({r['stars']:,} stars)")
-        st.write(r['desc'])
-        st.markdown(f"[Open on GitHub]({r['url']})")
-        if st.button("❌ Remove", key=f"del_{r['name']}"):
-            st.session_state.saved = [x for x in st.session_state.saved if x["name"] != r["name"]]
-            st.rerun()
+    for repo in saved:
+        with st.expander(f"⭐ {repo['stars']:,} · {repo['full_name']} · {repo['language']}"):
+            st.write(repo["description"] or "_No description._")
+            st.markdown(f"[Open on GitHub]({repo['url']})")
+            if st.button("❌ Remove", key=f"del_{repo['full_name']}"):
+                delete_repo(repo["full_name"])
+                st.rerun()

@@ -1,36 +1,41 @@
-"""Temporary session-based storage for saved repositories."""
-import streamlit as st
+"""SQLite database for saving repositories."""
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent.parent / "scout.db"
 
 def init_db():
-    """Initialize session state if it doesn't exist."""
-    if "saved_repos" not in st.session_state:
-        st.session_state.saved_repos = []
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS saved_repos (
+                full_name TEXT PRIMARY KEY,
+                url TEXT,
+                description TEXT,
+                language TEXT,
+                stars INTEGER
+            )
+        """)
 
 def save_repo(repo) -> bool:
-    """Save a repo to session state."""
     init_db()
-    # Check if already saved
-    for saved in st.session_state.saved_repos:
-        if saved["full_name"] == repo.full_name:
-            return False
-    
-    st.session_state.saved_repos.append({
-        "full_name": repo.full_name,
-        "url": repo.url,
-        "description": repo.description,
-        "language": repo.language,
-        "stars": repo.stars,
-    })
-    return True
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                "INSERT INTO saved_repos (full_name, url, description, language, stars) VALUES (?, ?, ?, ?, ?)",
+                (repo.full_name, repo.url, repo.description, repo.language, repo.stars)
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
 
 def get_saved_repos() -> list[dict]:
-    """Retrieve saved repos from session state."""
     init_db()
-    return st.session_state.saved_repos
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute("SELECT * FROM saved_repos ORDER BY stars DESC")
+        return [dict(row) for row in cursor.fetchall()]
 
 def delete_repo(full_name: str):
-    """Remove a repo from session state."""
     init_db()
-    st.session_state.saved_repos = [
-        r for r in st.session_state.saved_repos if r["full_name"] != full_name
-    ]
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM saved_repos WHERE full_name = ?", (full_name,))
