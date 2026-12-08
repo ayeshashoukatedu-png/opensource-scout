@@ -18,8 +18,8 @@ def search_repositories(
     if not topic or not topic.strip():
         return []
 
-    # FIX C5: Added archived:false so roadmaps and dead repos don't appear
-    q = f"{topic.strip()} archived:false"
+    # FIX C6: Added pushed:>2025-01-01 to ensure the repo is actually active
+    q = f"{topic.strip()} archived:false pushed:>2025-01-01"
     if language:
         q += f" language:{language}"
 
@@ -49,7 +49,6 @@ def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
     if "/" not in repo_full_name:
         return []
 
-    # FIX C4: Removed "help wanted" so we don't mislabel maintainer work as beginner work
     labels_to_try = ["good first issue", "Good First Issue", "good-first-issue"]
     
     for label in labels_to_try:
@@ -58,8 +57,8 @@ def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
             params={
                 "labels": label,
                 "state": "open",
-                "assignee": "none", # FIX P2: Only get unassigned issues
-                "per_page": limit + 5, # FIX C7: Fetch extra to account for PRs
+                "assignee": "none",
+                "per_page": limit + 5,
                 "sort": "created",
                 "direction": "desc",
             },
@@ -77,6 +76,6 @@ def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
                 if "pull_request" not in item
             ]
             if issues:
-                return issues[:limit] # Return exactly the limit after filtering PRs
+                return issues[:limit]
 
     return []

@@ -6,6 +6,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st
 
+from scout.clients.base import ApiError
 from scout.services.issue_service import attach_issues
 from scout.services.search_service import find_repositories
 from scout.services.summary_service import summarize_repo
@@ -24,9 +25,17 @@ with st.form("search_form"):
         )
     submitted = st.form_submit_button("Search", type="primary")
 
-if submitted and topic:
+if submitted:
+    if not topic:
+        st.warning("Please enter a topic to search.")
+        st.stop()
+
     with st.spinner("Searching GitHub…"):
-        repos = find_repositories(topic, language=language or None, limit=5)
+        try:
+            repos = find_repositories(topic, language=language or None, limit=5)
+        except ApiError as e:
+            st.error(f"❌ API Error: {e}")
+            st.stop()
 
     if not repos:
         st.warning("No repositories found. Try another topic.")
@@ -38,18 +47,17 @@ if submitted and topic:
             st.write(repo.description or "_No description._")
             st.markdown(f"[Open on GitHub]({repo.url})")
 
-            # --- AI SUMMARY ---
+            # FIX C1: Issues MUST be attached before summarizing
+            repo = attach_issues(repo)
+
             st.markdown("### 🤖 AI Summary")
             with st.spinner("Generating AI summary…"):
                 result = summarize_repo(repo)
                 st.write(result.summary)
 
-            # Add spacing so UI doesn't mash
             st.write("")
             st.write("")
 
-            # --- ISSUES ---
-            repo = attach_issues(repo)
             if repo.issues:
                 st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
                 for issue in repo.issues:
@@ -59,9 +67,3 @@ if submitted and topic:
                 st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
             st.divider()
-
-st.sidebar.markdown("### About")
-st.sidebar.info(
-    "OpenSource Scout v2 finds active repos and shows **verified** `good first issue` links. "
-    "AI summarizes and ranks — it never invents issues."
-)
