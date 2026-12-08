@@ -32,7 +32,17 @@ if submitted and topic:
             st.write(repo.description or "_No description._")
             st.markdown(f"[Open on GitHub]({repo.url})")
 
-            # --- SAFE ISSUE FETCHING ---
+            # --- AI SUMMARY FIRST (Guaranteed to render) ---
+            st.markdown("### 🤖 AI Summary")
+            try:
+                result = summarize_repo(repo)
+                st.write(result.summary)
+            except Exception as e:
+                st.error(f"AI Summary failed: {e}")
+
+            st.markdown("---")
+
+            # --- ISSUES SECOND ---
             try:
                 repo = attach_issues(repo)
                 if repo.issues:
@@ -40,17 +50,9 @@ if submitted and topic:
                     for issue in repo.issues:
                         st.markdown(f"- [{issue.title}]({issue.url})")
                 else:
-                    st.info("No open beginner issues found.")
+                    st.info("No open beginner issues found. Try browsing the repo's issue page.")
+                    st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
             except Exception as e:
                 st.error(f"Failed to fetch issues: {e}")
 
-            # --- AI SUMMARY (FORCED TO SHOW) ---
-            st.markdown("---")
-            st.markdown("### 🤖 AI Summary")
-            try:
-                result = summarize_repo(repo)
-                st.write(result.summary)
-            except Exception as e:
-                st.error(f"AI Summary failed: {e}")
-            
             st.divider()
