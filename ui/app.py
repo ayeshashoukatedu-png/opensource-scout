@@ -10,11 +10,14 @@ from scout.clients.base import ApiError
 from scout.services.issue_service import attach_issues
 from scout.services.search_service import find_repositories
 from scout.services.summary_service import summarize_repo
-from scout.database import save_repo, get_saved_repos, delete_repo
 
 st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide")
 st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
+
+# 1. Initialize session state for saved repos
+if "saved_repos" not in st.session_state:
+    st.session_state.saved_repos = []
 
 with st.form("search_form"):
     col1, col2 = st.columns([3, 1])
@@ -50,11 +53,19 @@ if submitted:
 
             # --- SAVE BUTTON ---
             if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
-                if save_repo(repo):
-                    st.success(f"Saved {repo.full_name}!")
-                    st.rerun() # Force reload to update the bottom section
-                else:
+                # Check if already saved
+                if any(r["full_name"] == repo.full_name for r in st.session_state.saved_repos):
                     st.info("Already saved!")
+                else:
+                    st.session_state.saved_repos.append({
+                        "full_name": repo.full_name,
+                        "url": repo.url,
+                        "description": repo.description,
+                        "language": repo.language,
+                        "stars": repo.stars,
+                    })
+                    st.success("Saved successfully! Check the bottom of the page.")
+                    st.rerun() # Force reload so the bottom section updates
 
             repo = attach_issues(repo)
 
@@ -79,14 +90,15 @@ if submitted:
 # --- SAVED SECTION (AT THE BOTTOM OF THE MAIN PAGE) ---
 st.markdown("---")
 st.header("💾 Saved Repositories")
-saved = get_saved_repos()
-if not saved:
+if not st.session_state.saved_repos:
     st.info("No saved repositories yet. Click 'Save this repository' above.")
 else:
-    for repo in saved:
+    for repo in st.session_state.saved_repos:
         with st.expander(f"⭐ {repo['stars']:,} · {repo['full_name']} · {repo['language']}"):
             st.write(repo["description"] or "_No description._")
             st.markdown(f"[Open on GitHub]({repo['url']})")
             if st.button("❌ Remove", key=f"del_{repo['full_name']}"):
-                delete_repo(repo["full_name"])
+                st.session_state.saved_repos = [
+                    r for r in st.session_state.saved_repos if r["full_name"] != repo["full_name"]
+                ]
                 st.rerun()
