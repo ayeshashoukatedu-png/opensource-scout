@@ -19,8 +19,7 @@ def _get(key: str):
 
 
 GITHUB_TOKEN = _get("GITHUB_TOKEN")
-GEMINI_API_KEY = _get("GEMINI_API_KEY")
-GEMINI_MODEL = "gemini-2.0-flash"
+GROQ_API_KEY = _get("GROQ_API_KEY")
 
 GITHUB_API = "https://api.github.com"
 REQUEST_TIMEOUT = 10
