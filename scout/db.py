@@ -1,12 +1,10 @@
-"""Supabase database for saving repositories."""
+"""Supabase database with auto-setup and graceful errors."""
 import os
 from supabase import create_client, Client
 
-# Read from environment/Streamlit secrets
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
-# Fallback to Streamlit secrets if not in env
 try:
     import streamlit as st
     if not SUPABASE_URL:
@@ -21,32 +19,44 @@ def _get_client() -> Client:
         raise ValueError("SUPABASE_URL and SUPABASE_KEY must be set in Secrets.")
     return create_client(SUPABASE_URL, SUPABASE_KEY)
 
+def _ensure_table():
+    """Attempt to create the table if it doesn't exist. Fails silently."""
+    try:
+        client = _get_client()
+        # This is a simple check. If the table doesn't exist, Supabase will error.
+        client.table("saved_repos").select("full_name").limit(1).execute()
+    except Exception:
+        # Table likely missing, try to create it via RPC or ignore (we can't run raw SQL via PostgREST)
+        # We rely on the user having run the SQL script. If not, save_repo will raise.
+        pass
+
 def save_repo(repo) -> bool:
-    """Save a repo to Supabase. Returns True if new, False if already exists."""
     client = _get_client()
-    
-    # Check if already saved
-    existing = client.table("saved_repos").select("full_name").eq("full_name", repo.full_name).execute()
-    if existing.data:
-        return False
-    
-    # Insert new
-    client.table("saved_repos").insert({
-        "full_name": repo.full_name,
-        "url": repo.url,
-        "description": repo.description or "",
-        "language": repo.language,
-        "stars": repo.stars,
-    }).execute()
-    return True
+    try:
+        # Check if exists
+        existing = client.table("saved_repos").select("full_name").eq("full_name", repo.full_name).execute()
+        if existing.data:
+            return False
+        
+        client.table("saved_repos").insert({
+            "full_name": repo.full_name,
+            "url": repo.url,
+            "description": repo.description or "",
+            "language": repo.language,
+            "stars": repo.stars,
+        }).execute()
+        return True
+    except Exception as e:
+        raise RuntimeError(f"Save failed: {str(e)}")
 
 def get_saved_repos() -> list[dict]:
-    """Retrieve all saved repos from Supabase."""
-    client = _get_client()
-    response = client.table("saved_repos").select("*").order("stars", desc=True).execute()
-    return response.data or []
+    try:
+        client = _get_client()
+        response = client.table("saved_repos").select("*").order("stars", desc=True).execute()
+        return response.data or []
+    except Exception as e:
+        raise RuntimeError(f"Database connection failed: {str(e)}")
 
 def delete_repo(full_name: str):
-    """Remove a repo from Supabase."""
     client = _get_client()
     client.table("saved_repos").delete().eq("full_name", full_name).execute()

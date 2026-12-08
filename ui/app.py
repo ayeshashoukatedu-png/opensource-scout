@@ -1,4 +1,4 @@
-"""OpenSource Scout — Final Version."""
+"""OpenSource Scout — Final Version with Error Handling."""
 import sys
 from pathlib import Path
 
@@ -18,16 +18,22 @@ st.caption("Find open-source projects and verified beginner issues.")
 
 # --- SIDEBAR SAVED SECTION ---
 st.sidebar.header("💾 Saved Repositories")
-saved_repos = get_saved_repos()
-if not saved_repos:
-    st.sidebar.info("No saved repos yet.")
-else:
-    for r in saved_repos:
-        st.sidebar.write(f"**{r['full_name']}**")
-        if st.sidebar.button("❌ Remove", key=f"del_{r['full_name']}"):
-            delete_repo(r['full_name'])
-            st.rerun()
-    st.sidebar.divider()
+try:
+    saved_repos = get_saved_repos()
+    if not saved_repos:
+        st.sidebar.info("No saved repos yet.")
+    else:
+        for r in saved_repos:
+            st.sidebar.write(f"**{r['full_name']}**")
+            if st.sidebar.button("❌ Remove", key=f"del_{r['full_name']}"):
+                try:
+                    delete_repo(r['full_name'])
+                    st.rerun()
+                except Exception as e:
+                    st.sidebar.error(f"Delete failed: {e}")
+except Exception as e:
+    st.sidebar.error(f"DB Error: {e}")
+st.sidebar.divider()
 
 # --- SEARCH FORM ---
 with st.form("search_form"):
@@ -59,18 +65,24 @@ if submitted and topic:
 
             # SAVE BUTTON
             if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
-                if save_repo(repo):
-                    st.success("Saved successfully!")
-                    st.rerun()
-                else:
-                    st.info("Already saved!")
+                try:
+                    if save_repo(repo):
+                        st.success("Saved successfully!")
+                        st.rerun()
+                    else:
+                        st.info("Already saved!")
+                except Exception as e:
+                    st.error(f"❌ Failed to save: {e}")
 
-            # ISSUES + AI SUMMARY
+            # ISSUES + AI SUMMARY (C1 FIX: attach issues BEFORE summarizing)
             repo = attach_issues(repo)
             st.markdown("### 🤖 AI Summary")
             with st.spinner("Generating AI summary…"):
-                result = summarize_repo(repo)
-                st.write(result.summary)
+                try:
+                    result = summarize_repo(repo)
+                    st.write(result.summary)
+                except Exception as e:
+                    st.error(f"AI Error: {e}")
 
             st.write("")
             st.write("")
