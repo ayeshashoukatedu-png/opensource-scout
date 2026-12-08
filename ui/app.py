@@ -16,14 +16,14 @@ st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
 
-@st.cache_data(ttl=600, show_spinner=False, hash_funcs={str: lambda x: x + "v2"})
+# REMOVED @st.cache_data here to fix RecursionError
 def cached_search(topic: str, language: str | None):
     repos = find_repositories(topic, language=language, limit=5)
     return [attach_issues(r) for r in repos]
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def cached_summary(repo_full_name: str, repo_dict: dict):
+def cached_summary(repo_dict: dict):
     from scout.models.repository import Issue, Repository
     repo = Repository(**{k: v for k, v in repo_dict.items() if k != "issues"})
     repo.issues = [Issue(**i) for i in repo_dict.get("issues", [])]
@@ -61,7 +61,7 @@ if submitted and topic:
                     for issue in repo.issues:
                         st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
                 else:
-                    st.info("No open issues labeled 'good first issue' found by the API.")
+                    st.info("No open issues labeled 'good first issue' or 'help wanted' found.")
                     st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
                 # --- Convert to dict for caching ---
@@ -84,10 +84,10 @@ if submitted and topic:
                     ],
                 }
 
-                # --- AI Summary Section (ALWAYS RUNS) ---
+                # --- AI Summary Section (ALWAYS SHOWS) ---
                 st.markdown("---")
                 with st.spinner("Generating AI summary…"):
-                    result = cached_summary(repo.full_name, repo_dict)
+                    result = cached_summary(repo_dict)
 
                 st.markdown("**AI summary**")
                 st.write(result.summary)
