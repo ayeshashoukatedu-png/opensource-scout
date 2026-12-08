@@ -2,7 +2,6 @@
 import sys
 from pathlib import Path
 
-# Add project root to sys.path so Streamlit Cloud can find the 'scout' package
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st
@@ -11,11 +10,14 @@ from scout.clients.base import ApiError
 from scout.services.issue_service import attach_issues
 from scout.services.search_service import find_repositories
 from scout.services.summary_service import summarize_repo
-from scout.database import save_repo
 
 st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide")
 st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
+
+# Initialize saved list in session state
+if "saved" not in st.session_state:
+    st.session_state.saved = []
 
 with st.form("search_form"):
     col1, col2 = st.columns([3, 1])
@@ -27,6 +29,7 @@ with st.form("search_form"):
         )
     submitted = st.form_submit_button("Search", type="primary")
 
+# --- MAIN SEARCH RESULTS ---
 if submitted:
     if not topic:
         st.warning("Please enter a topic to search.")
@@ -49,15 +52,21 @@ if submitted:
             st.write(repo.description or "_No description._")
             st.markdown(f"[Open on GitHub]({repo.url})")
 
-            # --- SAVE BUTTON ---
-            # Using a unique key for each button is required by Streamlit
+            # Save button
             if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
-                if save_repo(repo):
-                    st.success(f"Saved {repo.full_name} to your database! Check the 'Saved' page on the sidebar.")
+                # Check if already saved
+                if any(r["full_name"] == repo.full_name for r in st.session_state.saved):
+                    st.info("Already saved!")
                 else:
-                    st.info("This repository is already in your saved list.")
+                    st.session_state.saved.append({
+                        "full_name": repo.full_name,
+                        "url": repo.url,
+                        "description": repo.description,
+                        "language": repo.language,
+                        "stars": repo.stars,
+                    })
+                    st.success("Saved! Look at the bottom of the page.")
 
-            # Attach issues BEFORE summarizing so the AI sees them
             repo = attach_issues(repo)
 
             st.markdown("### 🤖 AI Summary")
@@ -65,15 +74,21 @@ if submitted:
                 result = summarize_repo(repo)
                 st.write(result.summary)
 
-            st.write("")
-            st.write("")
-
-            if repo.issues:
-                st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
-                for issue in repo.issues:
-                    st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
-            else:
-                st.info("No open beginner issues found. Try browsing the repo's issue page.")
-                st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
-
             st.divider()
+
+# --- SAVED SECTION (ALWAYS VISIBLE AT THE BOTTOM) ---
+st.markdown("---")
+st.header("💾 Saved Repositories")
+if not st.session_state.saved:
+    st.info("No saved repositories yet. Click 'Save this repository' on any result above.")
+else:
+    for saved_repo in st.session_state.saved:
+        with st.expander(f"⭐ {saved_repo['stars']:,} · {saved_repo['full_name']} · {saved_repo['language']}"):
+            st.write(saved_repo["description"] or "_No description._")
+            st.markdown(f"[Open on GitHub]({saved_repo['url']})")
+            # Optional remove button
+            if st.button("❌ Remove", key=f"remove_{saved_repo['full_name']}"):
+                st.session_state.saved = [
+                    r for r in st.session_state.saved if r["full_name"] != saved_repo["full_name"]
+                ]
+                st.rerun()
