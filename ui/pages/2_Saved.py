@@ -2,7 +2,6 @@
 import sys
 from pathlib import Path
 
-# Allow imports from the project root
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
 
 import streamlit as st
@@ -21,6 +20,6 @@ else:
             st.write(repo["description"] or "_No description._")
             st.markdown(f"[Open on GitHub]({repo['url']})")
             
-            if st.button(f"❌ Remove from Saved", key=f"del_{repo['full_name']}"):
+            if st.button("❌ Remove", key=f"del_{repo['full_name']}"):
                 delete_repo(repo["full_name"])
                 st.rerun()
