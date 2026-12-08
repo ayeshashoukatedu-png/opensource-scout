@@ -23,37 +23,36 @@ with st.form("search_form"):
     submitted = st.form_submit_button("Search", type="primary")
 
 if submitted and topic:
-    st.info(f"DEBUG 1: Searching for {topic}...")
-    
-    try:
+    with st.spinner("Searching GitHub…"):
         repos = find_repositories(topic, language=language or None, limit=5)
-        st.success(f"DEBUG 2: Found {len(repos)} repos.")
-    except Exception as e:
-        st.error(f"DEBUG 2 ERROR (find_repositories): {e}")
-        st.stop()
 
     if not repos:
         st.warning("No repositories found. Try another topic.")
     else:
+        st.success(f"Found {len(repos)} repositories")
+        
         for repo in repos:
-            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}")
-            st.write(repo.description or "_No description._")
-            
-            try:
+            with st.expander(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}", expanded=True):
+                st.write(repo.description or "_No description._")
+                st.markdown(f"[Open on GitHub]({repo.url})")
+
                 repo = attach_issues(repo)
-                st.write("DEBUG 3: Issues fetched.")
-            except Exception as e:
-                st.error(f"DEBUG 3 ERROR (attach_issues): {e}")
 
-            st.markdown("### 🤖 AI Summary")
-            st.write("DEBUG 4: About to call summarize_repo...")
-            
-            try:
-                result = summarize_repo(repo)
-                st.success(f"DEBUG 5: AI Summary -> {result.summary}")
-            except Exception as e:
-                st.error(f"DEBUG 5 ERROR (summarize_repo): {e}")
-            
-            st.divider()
+                if repo.issues:
+                    st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
+                    for issue in repo.issues:
+                        st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
+                else:
+                    st.info("No open beginner issues found. Try browsing the repo's issue page.")
+                    st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
-st.sidebar.write("Version: 2.0.2 DEBUG")
+                st.markdown("### 🤖 AI Summary")
+                with st.spinner("Generating AI summary…"):
+                    result = summarize_repo(repo)
+                st.write(result.summary)
+
+st.sidebar.markdown("### About")
+st.sidebar.info(
+    "OpenSource Scout v2 finds active repos and shows **verified** `good first issue` links. "
+    "AI summarizes and ranks — it never invents issues."
+)
