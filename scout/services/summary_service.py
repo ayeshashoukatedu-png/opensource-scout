@@ -10,6 +10,8 @@ log = logging.getLogger(__name__)
 
 PROMPT = """You are helping a beginner find their first open-source contribution.
 
+IMPORTANT INSTRUCTION: You must ALWAYS write your entire response in English, regardless of the language of the repository description or the issue titles.
+
 Repository: {full_name}
 Description: {description}
 Language: {language}
