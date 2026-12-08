@@ -55,6 +55,7 @@ if submitted and topic:
                 st.write(repo.description or "_No description._")
                 st.markdown(f"[Open on GitHub]({repo.url})")
 
+                # --- Issues Section ---
                 if repo.issues:
                     st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
                     for issue in repo.issues:
@@ -63,6 +64,7 @@ if submitted and topic:
                     st.info("No open issues labeled 'good first issue' found by the API.")
                     st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
+                # --- Convert to dict for caching ---
                 repo_dict = {
                     "full_name": repo.full_name,
                     "url": repo.url,
@@ -82,6 +84,8 @@ if submitted and topic:
                     ],
                 }
 
+                # --- AI Summary Section (ALWAYS RUNS) ---
+                st.markdown("---")
                 with st.spinner("Generating AI summary…"):
                     result = cached_summary(repo.full_name, repo_dict)
 

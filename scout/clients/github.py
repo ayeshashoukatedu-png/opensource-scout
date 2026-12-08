@@ -18,7 +18,6 @@ def search_repositories(
     if not topic or not topic.strip():
         return []
 
-    # GitHub search sometimes fails with extra qualifiers, so keep it simple
     q = topic.strip()
     if language:
         q += f" language:{language}"
@@ -49,8 +48,10 @@ def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
     if "/" not in repo_full_name:
         return []
 
-    # Try both common label formats (GitHub labels are case-sensitive)
-    for label in ["Good First Issue", "good first issue"]:
+    # Try different label variations that large repos use
+    labels_to_try = ["good first issue", "Good First Issue", "good-first-issue"]
+    
+    for label in labels_to_try:
         data = get_client().get(
             f"{GITHUB_API}/repos/{repo_full_name}/issues",
             params={
