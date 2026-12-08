@@ -50,9 +50,11 @@ if submitted:
 
             # --- SAVE BUTTON ---
             if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
-                # We bypass the return value check and just print success to be safe
-                save_repo(repo)
-                st.success(f"Saved {repo.full_name}! (Check bottom of page)")
+                if save_repo(repo):
+                    st.success(f"Saved {repo.full_name}!")
+                    st.rerun() # Force reload to update the bottom section
+                else:
+                    st.info("Already saved!")
 
             repo = attach_issues(repo)
 
