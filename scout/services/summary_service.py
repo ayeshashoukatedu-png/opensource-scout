@@ -21,7 +21,7 @@ Here are REAL open issues labeled "good first issue":
 Task:
 1. In 2 sentences, explain what this repo does.
 2. Pick the best 1-2 issues from the list above for a beginner and explain why in one sentence each.
-Only reference issues from the list. Do NOT invent issues.
+   Only reference issues from the list. Do NOT invent issues.
 If the issue list is empty, say so honestly and suggest browsing the repo's issues page.
 """
 
@@ -56,6 +56,6 @@ def summarize_repo(repo: Repository) -> ScoutResult:
         )
         summary_text = completion.choices[0].message.content or "No summary generated."
         return ScoutResult(repo=repo, summary=summary_text.strip())
-        except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
         log.warning("Groq summary failed: %s", e)
-        return ScoutResult(repo=repo, summary=f"DEBUG ERROR: {str(e)}")
+        return ScoutResult(repo=repo, summary="AI summary failed. Showing repository info only.")
