@@ -14,10 +14,6 @@ st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide
 st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
-def search(topic: str, language: str | None):
-    repos = find_repositories(topic, language=language, limit=5)
-    return [attach_issues(r) for r in repos]
-
 with st.form("search_form"):
     col1, col2 = st.columns([3, 1])
     with col1:
@@ -27,36 +23,37 @@ with st.form("search_form"):
     submitted = st.form_submit_button("Search", type="primary")
 
 if submitted and topic:
-    with st.spinner("Searching GitHub…"):
-        repos = search(topic, language or None)
+    st.info(f"DEBUG 1: Searching for {topic}...")
+    
+    try:
+        repos = find_repositories(topic, language=language or None, limit=5)
+        st.success(f"DEBUG 2: Found {len(repos)} repos.")
+    except Exception as e:
+        st.error(f"DEBUG 2 ERROR (find_repositories): {e}")
+        st.stop()
 
     if not repos:
         st.warning("No repositories found. Try another topic.")
     else:
-        st.success(f"Found {len(repos)} repositories")
-        
         for repo in repos:
             st.subheader(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}")
             st.write(repo.description or "_No description._")
-            st.markdown(f"[Open on GitHub]({repo.url})")
+            
+            try:
+                repo = attach_issues(repo)
+                st.write("DEBUG 3: Issues fetched.")
+            except Exception as e:
+                st.error(f"DEBUG 3 ERROR (attach_issues): {e}")
 
-            if repo.issues:
-                st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
-                for issue in repo.issues:
-                    st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
-            else:
-                st.info("No open beginner issues found.")
-
-            # --- AI Summary ---
             st.markdown("### 🤖 AI Summary")
-            with st.spinner("Generating AI summary…"):
-                try:
-                    result = summarize_repo(repo)
-                    st.success(result.summary)
-                except Exception as e:
-                    st.error(f"AI Error: {e}")
+            st.write("DEBUG 4: About to call summarize_repo...")
+            
+            try:
+                result = summarize_repo(repo)
+                st.success(f"DEBUG 5: AI Summary -> {result.summary}")
+            except Exception as e:
+                st.error(f"DEBUG 5 ERROR (summarize_repo): {e}")
             
             st.divider()
 
-st.sidebar.write("---")
-st.sidebar.write("Version: 2.0.1 FINAL TEST")
+st.sidebar.write("Version: 2.0.2 DEBUG")
