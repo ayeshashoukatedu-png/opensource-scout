@@ -14,7 +14,6 @@ def search_repositories(
     language: Optional[str] = None,
     limit: int = 5,
 ) -> list[Repository]:
-    """Search active, non-archived repos. Returns [] on any failure."""
     if not topic or not topic.strip():
         return []
 
@@ -44,12 +43,16 @@ def search_repositories(
 
 
 def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
-    """Fetch REAL open issues labeled 'good first issue'. Returns [] on failure."""
     if "/" not in repo_full_name:
         return []
 
-    # Try different label variations that large repos use
-    labels_to_try = ["good first issue", "Good First Issue", "good-first-issue"]
+    # Try every label variation used by major open-source projects
+    labels_to_try = [
+        "good first issue", 
+        "Good First Issue", 
+        "good-first-issue", 
+        "help wanted"
+    ]
     
     for label in labels_to_try:
         data = get_client().get(
