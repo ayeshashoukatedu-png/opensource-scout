@@ -2,8 +2,10 @@
 import logging
 from typing import Optional
 
+import requests
+
 from scout.clients.base import get_client
-from scout.config import GITHUB_API
+from scout.config import GITHUB_API, GITHUB_TOKEN, REQUEST_TIMEOUT
 from scout.models.repository import Issue, Repository
 
 log = logging.getLogger(__name__)
@@ -18,7 +20,6 @@ def search_repositories(
     if not topic or not topic.strip():
         return []
 
-    # FIX C6: Added pushed:>2025-01-01 to ensure the repo is actually active
     q = f"{topic.strip()} archived:false pushed:>2025-01-01"
     if language:
         q += f" language:{language}"
@@ -45,37 +46,39 @@ def search_repositories(
 
 
 def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
-    """Fetch REAL open issues labeled 'good first issue'. Returns [] on failure."""
+    """Fetch REAL open issues labeled 'good first issue'."""
     if "/" not in repo_full_name:
         return []
 
-    labels_to_try = ["good first issue", "Good First Issue", "good-first-issue"]
-    
-    for label in labels_to_try:
-        data = get_client().get(
-            f"{GITHUB_API}/repos/{repo_full_name}/issues",
-            params={
-                "labels": label,
-                "state": "open",
-                "assignee": "none",
-                "per_page": limit + 5,
-                "sort": "created",
-                "direction": "desc",
-            },
-        )
-        
-        if data:
-            issues = [
-                Issue(
-                    title=item["title"],
-                    url=item["html_url"],
-                    comments=item.get("comments", 0),
-                    created_at=item.get("created_at", ""),
-                )
-                for item in data
-                if "pull_request" not in item
-            ]
-            if issues:
-                return issues[:limit]
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "opensource-scout/0.2",
+    }
+    if GITHUB_TOKEN:
+        headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
 
-    return []
+    # Use the labels query parameter directly — this is what worked in the raw test
+    url = f"{GITHUB_API}/repos/{repo_full_name}/issues?state=open&labels=good first issue&per_page={limit}"
+    
+    try:
+        res = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT)
+        if res.status_code != 200:
+            return []
+        data = res.json()
+    except Exception:
+        return []
+
+    issues = []
+    for item in data:
+        if "pull_request" in item:
+            continue
+        issues.append(
+            Issue(
+                title=item["title"],
+                url=item["html_url"],
+                comments=item.get("comments", 0),
+                created_at=item.get("created_at", ""),
+            )
+        )
+
+    return issues[:limit]
