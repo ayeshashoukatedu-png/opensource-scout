@@ -24,9 +24,7 @@ def cached_search(topic: str, language: str | None):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def cached_summary(repo_full_name: str, repo_dict: dict):
-    # repo_dict is a plain dict for caching (dataclasses can be pickled too, but keep it simple)
     from scout.models.repository import Issue, Repository
-
     repo = Repository(**{k: v for k, v in repo_dict.items() if k != "issues"})
     repo.issues = [Issue(**i) for i in repo_dict.get("issues", [])]
     return summarize_repo(repo)
@@ -44,10 +42,14 @@ with st.form("search_form"):
 
 if submitted and topic:
     with st.spinner("Searching GitHub…"):
-        repos = cached_search(topic, language or None)
+        try:
+            repos = cached_search(topic, language or None)
+        except ValueError as e:
+            st.error(f"❌ GitHub API Error: {e}")
+            st.stop()
 
     if not repos:
-        st.warning("No repositories found (or rate limit hit). Try another topic.")
+        st.warning("No repositories found. Try another topic.")
     else:
         st.success(f"Found {len(repos)} repositories")
         for repo in repos:
@@ -65,7 +67,6 @@ if submitted and topic:
                     st.info("No open issues labeled 'good first issue' found by the API.")
                     st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
-                # Convert to dict for caching
                 repo_dict = {
                     "full_name": repo.full_name,
                     "url": repo.url,
