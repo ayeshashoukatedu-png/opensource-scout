@@ -15,44 +15,53 @@ st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
 with st.form("search_form"):
-    topic = st.text_input("Topic", placeholder="e.g. artificial intelligence, python")
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        topic = st.text_input("Topic", placeholder="e.g. artificial intelligence, python")
+    with col2:
+        language = st.selectbox(
+            "Language", ["", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java"]
+        )
     submitted = st.form_submit_button("Search", type="primary")
 
 if submitted and topic:
     with st.spinner("Searching GitHub…"):
-        repos = find_repositories(topic, language=None, limit=5)
+        repos = find_repositories(topic, language=language or None, limit=5)
 
     if not repos:
-        st.warning("No repositories found.")
+        st.warning("No repositories found. Try another topic.")
     else:
         st.success(f"Found {len(repos)} repositories")
         
         for repo in repos:
-            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name}")
+            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}")
             st.write(repo.description or "_No description._")
             st.markdown(f"[Open on GitHub]({repo.url})")
 
-            # --- AI SUMMARY FIRST (Guaranteed to render) ---
+            # --- AI SUMMARY ---
             st.markdown("### 🤖 AI Summary")
-            try:
+            with st.spinner("Generating AI summary…"):
                 result = summarize_repo(repo)
                 st.write(result.summary)
-            except Exception as e:
-                st.error(f"AI Summary failed: {e}")
 
-            st.markdown("---")
+            # Add spacing so UI doesn't mash
+            st.write("")
+            st.write("")
 
-            # --- ISSUES SECOND ---
-            try:
-                repo = attach_issues(repo)
-                if repo.issues:
-                    st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
-                    for issue in repo.issues:
-                        st.markdown(f"- [{issue.title}]({issue.url})")
-                else:
-                    st.info("No open beginner issues found. Try browsing the repo's issue page.")
-                    st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
-            except Exception as e:
-                st.error(f"Failed to fetch issues: {e}")
+            # --- ISSUES ---
+            repo = attach_issues(repo)
+            if repo.issues:
+                st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
+                for issue in repo.issues:
+                    st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
+            else:
+                st.info("No open beginner issues found. Try browsing the repo's issue page.")
+                st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
             st.divider()
+
+st.sidebar.markdown("### About")
+st.sidebar.info(
+    "OpenSource Scout v2 finds active repos and shows **verified** `good first issue` links. "
+    "AI summarizes and ranks — it never invents issues."
+)
