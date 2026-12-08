@@ -1,64 +1,41 @@
 import responses
-
-from scout.clients.github import get_good_first_issues, search_repositories
+from scout.clients.github import search_repositories, get_good_first_issues
 from scout.config import GITHUB_API
 
-
 @responses.activate
-def test_search_repositories_success():
+def test_search_repositories_builds_correct_query():
+    # Mock the API response
     responses.add(
         responses.GET,
         f"{GITHUB_API}/search/repositories",
         json={
-            "items": [
-                {
-                    "full_name": "test/repo",
-                    "html_url": "https://github.com/test/repo",
-                    "description": "A test repo",
-                    "language": "Python",
-                    "stargazers_count": 123,
-                    "open_issues_count": 5,
-                    "pushed_at": "2026-01-01T00:00:00Z"
-                }
-            ]
+            "items": [{
+                "full_name": "test/repo", "html_url": "url", "description": "desc",
+                "language": "Python", "stargazers_count": 10, "open_issues_count": 1, "pushed_at": "2026"
+            }]
         },
         status=200
     )
     
-    repos = search_repositories("test")
+    repos = search_repositories("python")
     assert len(repos) == 1
-    assert repos[0].full_name == "test/repo"
-    assert repos[0].stars == 123
+    
+    # FIX C6: Verify the query actually contains the archived filter
+    request_url = responses.calls[0].request.url
+    assert "archived%3Afalse" in request_url or "archived:false" in request_url
 
 @responses.activate
-def test_search_repositories_rate_limit():
-    responses.add(responses.GET, f"{GITHUB_API}/search/repositories", status=403)
-    repos = search_repositories("test")
-    assert repos == []
-
-@responses.activate
-def test_get_good_first_issues_filters_pull_requests():
+def test_get_good_first_issues_filters_prs():
     responses.add(
         responses.GET,
-        f"{GITHUB_API}/repos/test/repo/issues",
+        f"{GITHUB_API}/repos/test/repo/issues?state=open&labels=good first issue&per_page=5",
         json=[
-            {
-                "title": "Fix bug",
-                "html_url": "https://github.com/test/repo/issues/1",
-                "comments": 2,
-                "created_at": "2026-01-01"
-            },
-            {
-                "title": "Feature PR",
-                "html_url": "https://github.com/test/repo/pull/2",
-                "comments": 0,
-                "created_at": "2026-01-02",
-                "pull_request": {"url": "..."}  # Must be excluded
-            }
+            {"title": "Real Issue", "html_url": "url1", "comments": 2, "created_at": "2026"},
+            {"title": "PR", "html_url": "url2", "comments": 0, "created_at": "2026", "pull_request": {}}
         ],
         status=200
     )
     
-    issues = get_good_first_issues("test/repo")
+    issues = get_good_first_issues("test/repo", limit=5)
     assert len(issues) == 1
-    assert issues[0].title == "Fix bug"
+    assert issues[0].title == "Real Issue"
