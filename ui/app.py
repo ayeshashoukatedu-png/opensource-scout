@@ -1,4 +1,4 @@
-"""OpenSource Scout — The Final Fix."""
+"""OpenSource Scout — Final Version."""
 import sys
 from pathlib import Path
 
@@ -10,13 +10,13 @@ from scout.clients.base import ApiError
 from scout.services.issue_service import attach_issues
 from scout.services.search_service import find_repositories
 from scout.services.summary_service import summarize_repo
-from scout.database import save_repo, get_saved_repos, delete_repo
+from scout.db import save_repo, get_saved_repos, delete_repo
 
 st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide")
 st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
-# --- SAVE BUTTON AT THE TOP OF THE SIDEBAR ---
+# --- SIDEBAR SAVED SECTION ---
 st.sidebar.header("💾 Saved Repositories")
 saved_repos = get_saved_repos()
 if not saved_repos:
@@ -65,7 +65,7 @@ if submitted and topic:
                 else:
                     st.info("Already saved!")
 
-            # FETCH ISSUES + AI SUMMARY
+            # ISSUES + AI SUMMARY
             repo = attach_issues(repo)
             st.markdown("### 🤖 AI Summary")
             with st.spinner("Generating AI summary…"):
