@@ -1,4 +1,4 @@
-"""Supabase database persistence for saved repositories."""
+"""Supabase database persistence for saved repositories (user-scoped)."""
 import logging
 from typing import Any
 
@@ -17,14 +17,15 @@ def _get_client() -> Client:
     return create_client(url, key)
 
 
-def save_repo(repo: Any) -> bool:
-    """Save a repository if not already stored. Returns True if inserted, False if duplicate."""
+def save_repo(repo: Any, user_id: str) -> bool:
+    """Save a repository for this user. Returns True if inserted, False if already saved."""
     client = _get_client()
     try:
         existing = (
             client.table("saved_repos")
             .select("full_name")
             .eq("full_name", repo.full_name)
+            .eq("user_id", user_id)
             .execute()
         )
         if existing.data:
@@ -32,6 +33,7 @@ def save_repo(repo: Any) -> bool:
 
         client.table("saved_repos").insert(
             {
+                "user_id": user_id,
                 "full_name": repo.full_name,
                 "url": repo.url,
                 "description": repo.description or "",
@@ -48,13 +50,14 @@ def save_repo(repo: Any) -> bool:
         raise RuntimeError("Could not save repository to database.") from exc
 
 
-def get_saved_repos() -> list[dict[str, Any]]:
-    """Fetch all saved repositories ordered by stars descending."""
+def get_saved_repos(user_id: str) -> list[dict[str, Any]]:
+    """Fetch this user's saved repositories ordered by stars descending."""
     try:
         client = _get_client()
         response = (
             client.table("saved_repos")
             .select("*")
+            .eq("user_id", user_id)
             .order("stars", desc=True)
             .execute()
         )
@@ -64,11 +67,11 @@ def get_saved_repos() -> list[dict[str, Any]]:
         raise RuntimeError("Unable to load saved repositories.") from exc
 
 
-def delete_repo(full_name: str) -> None:
-    """Remove a saved repository by full_name."""
+def delete_repo(full_name: str, user_id: str) -> None:
+    """Remove one of this user's saved repositories by full_name."""
     try:
         client = _get_client()
-        client.table("saved_repos").delete().eq("full_name", full_name).execute()
+        client.table("saved_repos").delete().eq("full_name", full_name).eq("user_id", user_id).execute()
     except Exception as exc:  # noqa: BLE001
         log.exception("Supabase delete_repo failed for %s", full_name)
         raise RuntimeError("Unable to remove saved repository.") from exc

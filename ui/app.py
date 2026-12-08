@@ -10,6 +10,7 @@ from scout.clients.base import ApiError
 from scout.services.issue_service import attach_issues
 from scout.services.search_service import find_repositories
 from scout.services.summary_service import summarize_repo
+from scout.auth import get_current_user_id
 from scout.db import save_repo, get_saved_repos, delete_repo
 
 st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide")
@@ -22,23 +23,29 @@ if "repos" not in st.session_state:
 if "current_topic" not in st.session_state:
     st.session_state["current_topic"] = ""
 
-# --- SIDEBAR SAVED SECTION ---
+# --- LOGIN + SIDEBAR SAVED SECTION ---
+user_id = get_current_user_id()
 st.sidebar.header("💾 Saved Repositories")
-try:
-    saved_repos = get_saved_repos()
-    if not saved_repos:
-        st.sidebar.info("No saved repos yet.")
-    else:
-        for r in saved_repos:
-            st.sidebar.write(f"**{r['full_name']}**")
-            if st.sidebar.button("❌ Remove", key=f"del_{r['full_name']}"):
-                try:
-                    delete_repo(r['full_name'])
-                    st.rerun()
-                except Exception as e:
-                    st.sidebar.error(f"Delete failed: {e}")
-except Exception as e:
-    st.sidebar.error(f"DB Error: {e}")
+if not user_id:
+    st.sidebar.info("Log in to save repositories.")
+    st.sidebar.button("Log in with Google", on_click=st.login)
+else:
+    st.sidebar.button("Log out", on_click=st.logout)
+    try:
+        saved_repos = get_saved_repos(user_id)
+        if not saved_repos:
+            st.sidebar.info("No saved repos yet.")
+        else:
+            for r in saved_repos:
+                st.sidebar.write(f"**{r['full_name']}**")
+                if st.sidebar.button("❌ Remove", key=f"del_{r['full_name']}"):
+                    try:
+                        delete_repo(r['full_name'], user_id)
+                        st.rerun()
+                    except Exception as e:
+                        st.sidebar.error(f"Delete failed: {e}")
+    except Exception as e:
+        st.sidebar.error(f"DB Error: {e}")
 st.sidebar.divider()
 
 # --- SEARCH FORM ---
@@ -74,15 +81,17 @@ if st.session_state["repos"]:
         st.markdown(f"[Open on GitHub]({repo.url})")
 
         # SAVE BUTTON (This is a regular button, not a form submit)
-        if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
+        if user_id and st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
             try:
-                if save_repo(repo):
+                if save_repo(repo, user_id):
                     st.success("Saved successfully!")
                     st.rerun()
                 else:
                     st.info("Already saved!")
             except Exception as e:
                 st.error(f"❌ Failed to save: {e}")
+        elif not user_id:
+            st.caption("🔒 Log in to save this repository.")
 
         # ISSUES + AI SUMMARY
         repo = attach_issues(repo)
