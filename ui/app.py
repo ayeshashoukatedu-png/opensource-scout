@@ -32,24 +32,32 @@ if submitted and topic:
         st.success(f"Found {len(repos)} repositories")
         
         for repo in repos:
-            with st.expander(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}", expanded=True):
-                st.write(repo.description or "_No description._")
-                st.markdown(f"[Open on GitHub]({repo.url})")
+            # Using subheader instead of expander to ensure visibility
+            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}")
+            st.write(repo.description or "_No description._")
+            st.markdown(f"[Open on GitHub]({repo.url})")
 
-                repo = attach_issues(repo)
+            repo = attach_issues(repo)
 
-                if repo.issues:
-                    st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
-                    for issue in repo.issues:
-                        st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
-                else:
-                    st.info("No open beginner issues found. Try browsing the repo's issue page.")
-                    st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
+            if repo.issues:
+                st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
+                for issue in repo.issues:
+                    st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
+            else:
+                st.info("No open beginner issues found. Try browsing the repo's issue page.")
+                st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
-                st.markdown("### 🤖 AI Summary")
-                with st.spinner("Generating AI summary…"):
+            st.markdown("### 🤖 AI Summary")
+            
+            # Run AI summary directly (no caching, no expander)
+            with st.spinner("Generating AI summary…"):
+                try:
                     result = summarize_repo(repo)
-                st.write(result.summary)
+                    st.write(result.summary)
+                except Exception as e:
+                    st.error(f"AI Error: {e}")
+            
+            st.divider()
 
 st.sidebar.markdown("### About")
 st.sidebar.info(
