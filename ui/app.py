@@ -15,7 +15,7 @@ st.title("🔎 OpenSource Scout")
 st.caption("Find open-source projects and verified beginner issues.")
 
 with st.form("search_form"):
-    topic = st.text_input("Topic", placeholder="e.g. artificial intelligence, python, rust")
+    topic = st.text_input("Topic", placeholder="e.g. artificial intelligence, python")
     submitted = st.form_submit_button("Search", type="primary")
 
 if submitted and topic:
@@ -23,28 +23,34 @@ if submitted and topic:
         repos = find_repositories(topic, language=None, limit=5)
 
     if not repos:
-        st.warning("No repositories found. Try another topic.")
+        st.warning("No repositories found.")
     else:
         st.success(f"Found {len(repos)} repositories")
         
         for repo in repos:
-            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}")
+            st.subheader(f"⭐ {repo.stars:,} · {repo.full_name}")
             st.write(repo.description or "_No description._")
             st.markdown(f"[Open on GitHub]({repo.url})")
 
-            repo = attach_issues(repo)
+            # --- SAFE ISSUE FETCHING ---
+            try:
+                repo = attach_issues(repo)
+                if repo.issues:
+                    st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
+                    for issue in repo.issues:
+                        st.markdown(f"- [{issue.title}]({issue.url})")
+                else:
+                    st.info("No open beginner issues found.")
+            except Exception as e:
+                st.error(f"Failed to fetch issues: {e}")
 
-            if repo.issues:
-                st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
-                for issue in repo.issues:
-                    st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
-            else:
-                st.info("No open beginner issues found. Try browsing the repo's issue page.")
-                st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
-
+            # --- AI SUMMARY (FORCED TO SHOW) ---
+            st.markdown("---")
             st.markdown("### 🤖 AI Summary")
-            with st.spinner("Generating AI summary…"):
+            try:
                 result = summarize_repo(repo)
-            st.write(result.summary)
+                st.write(result.summary)
+            except Exception as e:
+                st.error(f"AI Summary failed: {e}")
             
             st.divider()
