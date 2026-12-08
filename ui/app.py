@@ -42,11 +42,7 @@ with st.form("search_form"):
 
 if submitted and topic:
     with st.spinner("Searching GitHub…"):
-        try:
-            repos = cached_search(topic, language or None)
-        except ValueError as e:
-            st.error(f"❌ GitHub API Error: {e}")
-            st.stop()
+        repos = cached_search(topic, language or None)
 
     if not repos:
         st.warning("No repositories found. Try another topic.")

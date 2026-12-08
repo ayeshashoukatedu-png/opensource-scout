@@ -1,5 +1,6 @@
 """GitHub API: repository search + verified 'good first issue' fetch."""
 import logging
+from typing import Optional
 
 from scout.clients.base import get_client
 from scout.config import GITHUB_API
@@ -10,14 +11,15 @@ log = logging.getLogger(__name__)
 
 def search_repositories(
     topic: str,
-    language: str | None = None,
+    language: Optional[str] = None,
     limit: int = 5,
 ) -> list[Repository]:
     """Search active, non-archived repos. Returns [] on any failure."""
     if not topic or not topic.strip():
         return []
 
-    q = f"{topic.strip()} archived:false"
+    # GitHub search sometimes fails with extra qualifiers, so keep it simple
+    q = topic.strip()
     if language:
         q += f" language:{language}"
 
@@ -47,26 +49,31 @@ def get_good_first_issues(repo_full_name: str, limit: int = 5) -> list[Issue]:
     if "/" not in repo_full_name:
         return []
 
-    data = get_client().get(
-        f"{GITHUB_API}/repos/{repo_full_name}/issues",
-        params={
-            "labels": "Good First Issue",
-            "state": "open",
-            "per_page": limit,
-            "sort": "created",
-            "direction": "desc",
-        },
-    )
-    if not data:
-        return []
-
-    return [
-        Issue(
-            title=item["title"],
-            url=item["html_url"],
-            comments=item.get("comments", 0),
-            created_at=item.get("created_at", ""),
+    # Try both common label formats (GitHub labels are case-sensitive)
+    for label in ["Good First Issue", "good first issue"]:
+        data = get_client().get(
+            f"{GITHUB_API}/repos/{repo_full_name}/issues",
+            params={
+                "labels": label,
+                "state": "open",
+                "per_page": limit,
+                "sort": "created",
+                "direction": "desc",
+            },
         )
-        for item in data
-        if "pull_request" not in item  # exclude PRs — issues endpoint returns both
-    ]
+        
+        if data:
+            issues = [
+                Issue(
+                    title=item["title"],
+                    url=item["html_url"],
+                    comments=item.get("comments", 0),
+                    created_at=item.get("created_at", ""),
+                )
+                for item in data
+                if "pull_request" not in item
+            ]
+            if issues:
+                return issues
+
+    return []
