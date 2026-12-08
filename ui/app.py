@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+# Add project root to sys.path so Streamlit Cloud can find the 'scout' package
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st
@@ -10,6 +11,7 @@ from scout.clients.base import ApiError
 from scout.services.issue_service import attach_issues
 from scout.services.search_service import find_repositories
 from scout.services.summary_service import summarize_repo
+from scout.database import save_repo
 
 st.set_page_config(page_title="OpenSource Scout", page_icon="🔎", layout="wide")
 st.title("🔎 OpenSource Scout")
@@ -47,7 +49,15 @@ if submitted:
             st.write(repo.description or "_No description._")
             st.markdown(f"[Open on GitHub]({repo.url})")
 
-            # FIX C1: Issues MUST be attached before summarizing
+            # --- SAVE BUTTON ---
+            # Using a unique key for each button is required by Streamlit
+            if st.button("💾 Save this repository", key=f"save_{repo.full_name}"):
+                if save_repo(repo):
+                    st.success(f"Saved {repo.full_name} to your database! Check the 'Saved' page on the sidebar.")
+                else:
+                    st.info("This repository is already in your saved list.")
+
+            # Attach issues BEFORE summarizing so the AI sees them
             repo = attach_issues(repo)
 
             st.markdown("### 🤖 AI Summary")
