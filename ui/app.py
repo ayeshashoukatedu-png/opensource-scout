@@ -24,7 +24,9 @@ def cached_search(topic: str, language: str | None):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def cached_summary(repo_full_name: str, repo_dict: dict):
+    # repo_dict is a plain dict for caching (dataclasses can be pickled too, but keep it simple)
     from scout.models.repository import Issue, Repository
+
     repo = Repository(**{k: v for k, v in repo_dict.items() if k != "issues"})
     repo.issues = [Issue(**i) for i in repo_dict.get("issues", [])]
     return summarize_repo(repo)
@@ -35,7 +37,9 @@ with st.form("search_form"):
     with col1:
         topic = st.text_input("Topic", placeholder="e.g. artificial intelligence, python, rust")
     with col2:
-        language = st.selectbox("Language", ["", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java"])
+        language = st.selectbox(
+            "Language", ["", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java"]
+        )
     submitted = st.form_submit_button("Search", type="primary")
 
 if submitted and topic:
@@ -47,7 +51,9 @@ if submitted and topic:
     else:
         st.success(f"Found {len(repos)} repositories")
         for repo in repos:
-            with st.expander(f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}", expanded=False):
+            with st.expander(
+                f"⭐ {repo.stars:,} · {repo.full_name} · {repo.language}", expanded=False
+            ):
                 st.write(repo.description or "_No description._")
                 st.markdown(f"[Open on GitHub]({repo.url})")
 
@@ -56,8 +62,10 @@ if submitted and topic:
                     for issue in repo.issues:
                         st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")
                 else:
-                    st.info("No open 'good first issue' issues right now.")
+                    st.info("No open issues labeled 'good first issue' found by the API.")
+                    st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
 
+                # Convert to dict for caching
                 repo_dict = {
                     "full_name": repo.full_name,
                     "url": repo.url,
@@ -67,7 +75,12 @@ if submitted and topic:
                     "open_issues": repo.open_issues,
                     "pushed_at": repo.pushed_at,
                     "issues": [
-                        {"title": i.title, "url": i.url, "comments": i.comments, "created_at": i.created_at}
+                        {
+                            "title": i.title,
+                            "url": i.url,
+                            "comments": i.comments,
+                            "created_at": i.created_at,
+                        }
                         for i in repo.issues
                     ],
                 }
