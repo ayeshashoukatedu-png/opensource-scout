@@ -18,10 +18,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0,<10.0",
-    "pytest-cov>=5.0,<7.0",
+    "pytest-cov>=5.0,<8.0",
     "responses>=0.25,<1.0",
-    "ruff==0.6.9",
-    "black==24.8.0",
+    "ruff==0.17.6",
+    "black==26.10.1",
 ]
 
 [tool.pytest.ini_options]
