@@ -1,27 +1,23 @@
-[build-system]
-requires = ["setuptools>=68.0"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "opensource-scout"
 version = "0.2.0"
 description = "AI-powered discovery of open-source projects and verified beginner issues"
 requires-python = ">=3.10"
 dependencies = [
-    "streamlit>=1.36,<2.0",
-    "requests>=2.31,<3.0",
-    "groq>=0.9.0,<2.0",
-    "python-dotenv>=1.0,<2.0",
-    "supabase>=2.0.0,<3.0",
+    "streamlit>=1.36",
+    "requests>=2.31",
+    "groq>=0.9.0",
+    "python-dotenv>=1.0",
+    "supabase>=2.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0,<10.0",
-    "pytest-cov>=5.0,<7.0",
-    "responses>=0.25,<1.0",
+    "pytest>=8.0",
+    "pytest-cov",
+    "responses>=0.25",
     "ruff==0.6.9",
-    "black==24.8.0",
+    "black",
 ]
 
 [tool.pytest.ini_options]
@@ -36,5 +32,5 @@ target-version = "py310"
 [tool.ruff.lint]
 ignore = ["E501"]
 
-[tool.setuptools.packages.find]
-include = ["scout*", "ui*"]
+[tool.setuptools]
+packages = ["scout", "ui"]

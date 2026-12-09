@@ -94,7 +94,12 @@ if st.session_state["repos"]:
             st.caption("🔒 Log in to save this repository.")
 
         # ISSUES + AI SUMMARY
-        repo = attach_issues(repo)
+        issues_error = None
+        try:
+            repo = attach_issues(repo)
+        except ApiError as e:
+            issues_error = str(e)  # don't crash the page; report it below
+            repo.issues = []
         st.markdown("### 🤖 AI Summary")
         with st.spinner("Generating AI summary…"):
             try:
@@ -106,7 +111,10 @@ if st.session_state["repos"]:
         st.write("")
         st.write("")
 
-        if repo.issues:
+        if issues_error:
+            st.warning(f"Couldn't check issues: {issues_error}")
+            st.markdown(f"[Browse all open issues on GitHub]({repo.url}/issues)")
+        elif repo.issues:
             st.markdown(f"**Verified beginner issues ({len(repo.issues)})**")
             for issue in repo.issues:
                 st.markdown(f"- [{issue.title}]({issue.url}) · {issue.comments} comments")

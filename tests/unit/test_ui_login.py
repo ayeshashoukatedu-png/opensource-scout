@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from scout.clients.base import ApiError
 from scout.models.repository import Repository, ScoutResult
 
 APP_PATH = str(Path(__file__).parent.parent.parent / "ui" / "app.py")
@@ -23,7 +24,7 @@ def run_app():
     """Return a function that renders the app as `user_id` (None = logged out)."""
     stack = ExitStack()
 
-    def _run(user_id):
+    def _run(user_id, attach_side_effect=lambda r: r):
         mocks = {
             "save": MagicMock(return_value=True),
             "list": MagicMock(return_value=[]),
@@ -31,7 +32,7 @@ def run_app():
         }
         stack.enter_context(patch("scout.auth.get_current_user_id", return_value=user_id))
         stack.enter_context(patch("scout.services.search_service.find_repositories", return_value=_repos()))
-        stack.enter_context(patch("scout.services.issue_service.attach_issues", side_effect=lambda r: r))
+        stack.enter_context(patch("scout.services.issue_service.attach_issues", side_effect=attach_side_effect))
         stack.enter_context(
             patch("scout.services.summary_service.summarize_repo",
                 side_effect=lambda r: ScoutResult(repo=r, summary="summary"))
@@ -88,3 +89,20 @@ def test_logged_in_sidebar_loads_only_that_users_saves(run_app):
 
     assert mocks["list"].call_count >= 1
     assert all(c.args == ("google-sub-123",) for c in mocks["list"].call_args_list)
+
+
+def test_issue_fetch_failure_does_not_crash_page_or_claim_no_issues(run_app):
+    def fail_for_beta(repo):
+        if repo.full_name == "octo/beta":
+            raise ApiError("GitHub rate limit exceeded.")
+        return repo
+
+    at, _ = run_app("google-sub-123", attach_side_effect=fail_for_beta)
+
+    assert not at.exception                                       # page still renders
+    assert len(at.subheader) == 2                                 # both repos are drawn
+    warnings = [w.value for w in at.warning]
+    assert any("Couldn't check issues" in w for w in warnings)    # error is reported...
+    # ...and only the repo that worked says "No open beginner issues found"
+    no_issue_msgs = [i.value for i in at.info if "No open beginner issues" in i.value]
+    assert len(no_issue_msgs) == 1
