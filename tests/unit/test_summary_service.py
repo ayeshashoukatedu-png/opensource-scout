@@ -36,3 +36,36 @@ def test_summarize_repo_handles_empty_issues(mock_groq_class, monkeypatch):
 
     result = summarize_repo(repo)
     assert isinstance(result.summary, str)
+
+
+@patch("scout.services.summary_service.Groq")
+def test_summarize_repo_grounds_blank_description(mock_groq_class, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")
+
+    mock_client = MagicMock()
+    mock_groq_class.return_value = mock_client
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock()]
+    mock_response.choices[0].message.content = "No description provided on GitHub."
+    mock_client.chat.completions.create.return_value = mock_response
+
+    repo = Repository(
+        full_name="org/blank-repo",
+        url="https://github.com/org/blank-repo",
+        description="",
+        language="Python",
+        stars=12,
+        open_issues=1,
+        pushed_at="2026-12-01T00:00:00Z",
+        issues=[],
+    )
+
+    result = summarize_repo(repo)
+
+    assert "No description provided" in result.summary
+    create_kwargs = mock_client.chat.completions.create.call_args.kwargs
+    prompt_text = " ".join(
+        msg.get("content", "") for msg in create_kwargs.get("messages", [])
+    )
+    assert "None provided on GitHub" in prompt_text
+    assert "DO NOT guess" in prompt_text or "do not guess" in prompt_text.lower()
