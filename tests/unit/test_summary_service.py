@@ -64,8 +64,9 @@ def test_summarize_repo_grounds_blank_description(mock_groq_class, monkeypatch):
 
     assert "No description provided" in result.summary
     create_kwargs = mock_client.chat.completions.create.call_args.kwargs
-    prompt_text = " ".join(
-        msg.get("content", "") for msg in create_kwargs.get("messages", [])
-    )
+    messages = create_kwargs.get("messages", [])
+    prompt_text = " ".join(m.get("content", "") for m in messages)
+
+    # Grounding must be in the prompt
     assert "None provided on GitHub" in prompt_text
-    assert "DO NOT guess" in prompt_text or "do not guess" in prompt_text.lower()
+    assert "do not guess" in prompt_text.lower()
