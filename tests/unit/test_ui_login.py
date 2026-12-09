@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from scout.clients.base import ApiError
@@ -92,6 +93,9 @@ def test_logged_in_sidebar_loads_only_that_users_saves(run_app):
 
 
 def test_issue_fetch_failure_does_not_crash_page_or_claim_no_issues(run_app):
+    # Clear cache to ensure fresh call for this specific failure case
+    st.cache_data.clear()
+
     def fail_for_beta(repo):
         if repo.full_name == "octo/beta":
             raise ApiError("GitHub rate limit exceeded.")
