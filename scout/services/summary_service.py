@@ -1,35 +1,26 @@
 """Groq summary that ranks REAL issues and never invents facts."""
 import logging
+import os
 
 from groq import Groq
 
-from scout.config import GROQ_API_KEY, DEFAULT_GROQ_MODEL
 from scout.models.repository import Repository, ScoutResult
 
 log = logging.getLogger(__name__)
 
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 
-PROMPT = """You are helping a beginner find their first open-source contribution.
+SYSTEM_PROMPT = """You are helping a beginner find their first open-source contribution.
 
-IMPORTANT INSTRUCTION: You must ALWAYS write your entire response in English, regardless of the language of the repository description or the issue titles.
-
-GROUNDING RULES (strict):
-- Summarize ONLY what is stated in the repository metadata and issue titles provided below.
-- If Description says "None provided on GitHub", state clearly that the repository has no description and DO NOT guess what the project does. Limit your remarks to the repo name, language, stats, or listed issues.
-- Never invent features, frameworks, architecture, installation steps, or use cases unless they appear explicitly in the context below.
+STRICT GROUNDING RULES:
+- Summarize ONLY what is stated in the repository metadata and issue titles provided.
+- If the description says "None provided on GitHub", state clearly that the repository has no description and DO NOT guess what the project does.
+- Never invent features, frameworks, architecture, installation steps, or use cases unless they appear explicitly in the context.
 - If the issues list says "None listed", say so honestly and suggest browsing the repo's issue page. Do NOT invent issues.
-
-{context}
-
-Task:
-1. In 2 sentences, explain what this repo does, based ONLY on the context above.
-2. Pick the best 1-2 issues from the list above for a beginner and explain why in one sentence each.
-   Only reference issues from the list. Do NOT invent issues.
-"""
+- Always write in English."""
 
 
-def _build_grounding_context(repo: Repository) -> str:
-    """Build strictly factual context from Repository fields without inventing details."""
+def _build_prompt_context(repo: Repository) -> str:
     desc = (repo.description or "").strip()
     lang = (repo.language or "").strip() or "Not specified"
     issues = getattr(repo, "issues", None) or []
@@ -47,30 +38,41 @@ def _build_grounding_context(repo: Repository) -> str:
 
     return (
         f"Repository: {repo.full_name}\n"
-        f"Primary language: {lang}\n"
+        f"Language: {lang}\n"
         f"Stars: {repo.stars}\n"
-        f"Open issues count: {repo.open_issues}\n"
+        f"Open issues: {repo.open_issues}\n"
         f"{desc_line}\n"
-        f"Sample beginner issues:\n{issue_lines}"
+        f"Beginner issues:\n{issue_lines}"
     )
+
+
+def _get_groq_api_key():
+    """Read GROQ_API_KEY at call time (env first, then Streamlit secrets)."""
+    env_key = os.getenv("GROQ_API_KEY")
+    if env_key:
+        return env_key
+    try:
+        from scout.config import get_secret
+        return get_secret("GROQ_API_KEY")
+    except Exception:
+        return None
 
 
 def summarize_repo(repo: Repository) -> ScoutResult:
     """Return ScoutResult with summary. Never raises."""
-    if not GROQ_API_KEY:
+    api_key = _get_groq_api_key()
+    if not api_key:
         return ScoutResult(repo=repo, summary="AI unavailable (missing GROQ_API_KEY).")
 
-    context = _build_grounding_context(repo)
+    context = _build_prompt_context(repo)
 
     try:
-        client = Groq(api_key=GROQ_API_KEY)
+        client = Groq(api_key=api_key)
         completion = client.chat.completions.create(
             model=DEFAULT_GROQ_MODEL,
             messages=[
-                {
-                    "role": "user",
-                    "content": PROMPT.format(context=context),
-                }
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": context},
             ],
         )
         summary_text = completion.choices[0].message.content or "No summary generated."
